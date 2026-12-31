@@ -1,6 +1,6 @@
 // Keeps the app on the phone, so that it opens and logs without internet.
 // The next three lines are written by tools/release.mjs. A new version is fetched as a whole and opens the next time.
-const VERSION = '91bbfbf54b10'
+const VERSION = '33d429736eef'
 const MOTIONS = '6b5c2129a643'
 const FILES = ['./','app.css','fonts/Lalezar-arabic.woff2','fonts/Lalezar-latin.woff2','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','icons/icon.svg','index.html','js/app.js','js/catalog.js','js/edit.js','js/exercises.js','js/find.js','js/history.js','js/log.js','js/own.js','js/plans.js','js/player/asset.js','js/player/index.js','js/player/library.js','js/player/paint.js','js/player/skin.js','js/rest.js','js/schedule.js','js/stage.js','js/start.js','js/store.js','js/summary.js','js/today.js','js/ui.js','js/week.js','js/words.js','licences/gym3d.txt','licences/lalezar.txt','licences/talktofit-3d-exercises.txt','licences/three.txt','manifest.webmanifest','motion/index.json','motion/thumbs.webp','vendor/three/OrbitControls.js','vendor/three/three.core.js','vendor/three/three.module.js']
 

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { ENGLISH, GROUPS, MORE } from '../js/catalog.js'
 import { EXERCISES, PLANNED_CLIPS } from '../js/exercises.js'
-import { find } from '../js/find.js'
+import { find, SAID } from '../js/find.js'
 import { history, suggest } from '../js/history.js'
 import * as own from '../js/own.js'
 import { coming, follow, planOf, plans, sessionOf, upNext, weekFrom } from '../js/schedule.js'
@@ -390,13 +390,83 @@ test('every exercise that can be chosen has its names, its motion and its pictur
 })
 
 test('exercises are found by the words people use', () => {
-  const first = (text) => find(text)[0]
-  assert.equal(first('بنش'), 'barbell-bench')
-  assert.equal(first('بنش برس بالبار'), 'barbell-bench')
-  assert.equal(first('BENCH press'), 'barbell-bench')
-  assert.equal(EXERCISES[first('رفعة ميتة')].en, 'Deadlift')
-  for (const [text, x] of [['سكوات بار', 'barbell-squat'], ['ثرست', 'hip-thrust-bar'], ['عقله', 'pull-ups'], ['عُقلة', 'pull-ups'], ['pull up', 'pull-ups'], ['باي دمبل', 'db-curl'], ['سير', 'treadmill-run']]) {
-    assert.ok(find(text).slice(0, 12).includes(x), `${text}: ${find(text).slice(0, 12)}`)
+  const found = `
+    بنش = Barbell Bench Press
+    بنش دمبل = Dumbbell Bench Press
+    بنش مستوي = Barbell Bench Press
+    بنش علوي = Incline Barbell Bench Press
+    بنش سفلي = Decline Barbell Bench Press
+    دمبل مستوي = Dumbbell Bench Press
+    صدر جهاز = Smith Machine Bench Press
+    ضغط = Push-Up
+    بوش اب = Push-Up
+    دبس = Parallel Bar Dips
+    بك ديك = Pec Deck Fly
+    كروس = Cable Pec Fly
+    تفتيح دمبل = Dumbbell Chest Fly
+    تفتيح خلفي = Dumbbell Rear Delt Fly
+    سحب = Lat Pulldown
+    سحب امامي = Lat Pulldown
+    سحب ارضي = Seated Cable Row
+    السحب الأرضي = Seated Cable Row
+    منشار = Single-Arm Dumbbell Row
+    تجديف = Barbell Bent Over Row
+    عقله = Pull-Up
+    عُقلة = Pull-Up
+    بول اب = Pull-Up
+    تشن اب = Chin-Up
+    رفعة ميتة = Deadlift
+    ديد لفت = Deadlift
+    رومانيان = Romanian Deadlift
+    هايبر = 45° Back Extension
+    شراقز = Dumbbell Shrug
+    عسكري = Barbell Overhead Press
+    نشر جانبي = Dumbbell Lateral Raise
+    رفرفة جانبية = Dumbbell Lateral Raise
+    باي = Barbell Curl
+    باي دمبل = Dumbbell Curl
+    شاكوش = Hammer Curl
+    ارتكاز = EZ-Bar Preacher Curl
+    تراي = Rope Pushdown
+    تراي فرنسي = Overhead Rope Extension
+    جمجمة = EZ-Bar Skullcrusher
+    سكوات = Barbell Squat
+    سكوات امامي = Front Squat
+    دفع رجول = Leg Press
+    رفرفة ارجل = Leg Extension
+    ليق كيرل = Lying Leg Curl
+    بلقاري = Dumbbell Bulgarian Split Squat
+    لنجز = Dumbbell Walking Lunge
+    ثرست = Barbell Hip Thrust
+    فخذ داخلي = Machine Hip Adduction
+    بطات = Standing Calf Raise
+    رفع رجول = Hanging Leg Raise
+    خواصر = Russian Twist
+    مشي = Treadmill Walk
+    سيكل = Stationary Bike
+    درج = Stair Climber
+    تسخين = World's Greatest Stretch
+    BENCH press = Barbell Bench Press
+    pull up = Pull-Up
+    lunges = Dumbbell Walking Lunge
+    rdl = Romanian Deadlift`
+  for (const line of found.trim().split('\n')) {
+    const [text, en] = line.trim().split(' = ')
+    assert.equal(EXERCISES[find(text)[0]]?.en, en, `${text}: ${find(text).slice(0, 5)}`)
   }
-  assert.deepEqual([find(''), find('  '), find('شي مو موجود')], [[], [], []])
+  // The group that is open comes first.
+  assert.equal(EXERCISES[find('بنش', 'التراي')[0]].en, 'Close-Grip Bench Press')
+  assert.equal(EXERCISES[find('تجديف', 'كارديو')[0]].en, 'Rowing Machine')
+  // Half a word is enough, and a word that no exercise has does no harm.
+  for (const text of ['سحب ار', 'تمرين سحب ارضي', 'سحب ارضي ممتاز']) assert.equal(EXERCISES[find(text)[0]].en, 'Seated Cable Row', text)
+  assert.deepEqual([find(''), find('  '), find('شي مو موجود'), find('تمرين').filter((x) => !EXERCISES[x].own)], [[], [], [], []])
+})
+
+test('no word of the search is without an exercise, and every exercise is found by its name', () => {
+  for (const line of SAID.trim().split(/\n+/)) for (const phrase of line.split(' = ')[1].split(', ')) assert.ok(find(phrase).length, `${phrase} (${line})`)
+  for (const x of new Set(GROUPS.flatMap(({ ids }) => ids))) {
+    const { ar, en } = EXERCISES[x]
+    assert.equal(find(ar)[0], x, ar)
+    assert.ok(find(en).slice(0, 6).includes(x), en)
+  }
 })

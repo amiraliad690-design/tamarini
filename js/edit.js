@@ -337,7 +337,7 @@ const picked = () => {
 function found() {
   const { text, group, limit } = open.pick
   const words = text.trim()
-  const ids = words ? find(words) : group === MINE ? Object.keys(EXERCISES).filter((x) => EXERCISES[x].own) : GROUPS.find(({ name }) => name === group).ids
+  const ids = words ? find(words, group) : group === MINE ? Object.keys(EXERCISES).filter((x) => EXERCISES[x].own) : GROUPS.find(({ name }) => name === group).ids
   return html`${words && !ids.length && html`<p class="empty">ما لقينا تمرين بهالاسم. جرّب كلمة ثانية، أو أضفه باسمه.</p>`}
     <ul>${ids.slice(0, limit).map((x) => html`<li>${choice(x)}</li>`)}</ul>
     ${ids.length > limit && html`<p class="empty"><button type="button" class="link" data-do="found-more">اعرض الباقي</button></p>`}
