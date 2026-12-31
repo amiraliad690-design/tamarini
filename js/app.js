@@ -125,6 +125,8 @@ document.addEventListener('focusout', settle)
 /** Keeps the app on the phone. A new version is fetched in the background and opens the next time. */
 async function keepOffline() {
   if (!navigator.serviceWorker || framed) return
+  // On the first visit the first motion is loaded before the worker is there to keep it.
+  navigator.serviceWorker.addEventListener('controllerchange', () => app.stage.library.keep())
   try {
     const registration = await navigator.serviceWorker.register('sw.js')
     await registration.update()

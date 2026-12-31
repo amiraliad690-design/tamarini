@@ -96,6 +96,13 @@ export class Library {
     return [this.skin, ...paths]
   }
 
+  /** Asks once more for what was loaded, so that a service worker that has just started can keep it. */
+  async keep() {
+    await Promise.allSettled(this.files.values())
+    const loaded = [...this.files.keys()].map((path) => `${this.base}/${path}`)
+    await Promise.allSettled([this.skin, ...loaded].map((url) => fetch(url)))
+  }
+
   once(path, load) {
     let file = this.files.get(path)
     if (!file) {

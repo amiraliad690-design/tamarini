@@ -10,6 +10,15 @@ import { assert, open, state } from './open.mjs'
 const root = join(import.meta.dirname, '../..')
 const controlled = (app) => app.page.waitForFunction(() => navigator.serviceWorker.controller)
 
+/** Asks the page until the answer is yes. Unlike waitForFunction, it also waits for answers that take time. */
+async function until(app, question, arg) {
+  for (let i = 0; i < 150; i++) {
+    if (await app.page.evaluate(question, arg)) return
+    await app.page.waitForTimeout(100)
+  }
+  assert.fail(`never true: ${question}`)
+}
+
 test('sw.js knows the current files', () => {
   const before = readFileSync(join(root, 'sw.js'), 'utf8')
   for (const value of Object.values(shell())) {
@@ -38,6 +47,22 @@ test('it opens, shows motions and logs without internet', async (t) => {
   assert.equal(await app.count(), 1)
   await app.page.reload()
   assert.equal(await app.count(), 1)
+})
+
+test('the first visit already keeps the motions it showed', async (t) => {
+  const loaded = new Set()
+  const app = await open(t, {
+    data: state('year'),
+    workers: 'allow',
+    before: (page) => page.on('request', (request) => request.url().includes('/motion/') && loaded.add(request.url())),
+  })
+  await app.ready()
+  await controlled(app)
+  assert.ok([...loaded].some((url) => url.includes('/rigs/')))
+  await until(app, async (urls) => (await Promise.all(urls.map((url) => caches.match(url, { ignoreSearch: true })))).every(Boolean), [...loaded])
+  await app.context.setOffline(true)
+  await app.page.reload()
+  await app.ready()
 })
 
 /** Serves a copy of the app that a test may change, and takes it away afterwards. */
@@ -80,7 +105,7 @@ test('a new version arrives by itself, and the log stays', async (t) => {
   while ((await app.page.title()) !== 'جديد') {
     assert.ok(++visits < 5, 'the new version never opened')
     await app.page.reload()
-    await app.page.waitForFunction(async (name) => (await caches.keys()).includes(name), `tamarini-app-${VERSION}`)
+    await until(app, async (name) => (await caches.keys()).includes(name), `tamarini-app-${VERSION}`)
     await app.page.waitForTimeout(1500)
   }
   assert.ok(visits > 1)
