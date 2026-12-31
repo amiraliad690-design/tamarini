@@ -81,6 +81,8 @@ body {
   font: 17px/1.5 system-ui, -apple-system, 'Segoe UI', 'Noto Sans Arabic', Tahoma, sans-serif;
   font-variant-numeric: tabular-nums;
   overflow-x: clip;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
   -webkit-tap-highlight-color: transparent;
 }
 body.resting {
@@ -454,12 +456,14 @@ summary::-webkit-details-marker {
   width: 66px;
   height: 66px;
   border-radius: 12px;
+  background: var(--blue);
+}
+.picture.sheet {
   background: var(--blue) url(motion/thumbs.webp) 0 0 / 1000% auto;
 }
 .picture.none {
   display: grid;
   place-items: center;
-  background: var(--blue);
   color: #fff;
 }
 .names {
@@ -632,6 +636,9 @@ summary::-webkit-details-marker {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+.fields.one {
+  grid-template-columns: 1fr;
 }
 .field label {
   display: block;
@@ -834,6 +841,57 @@ summary::-webkit-details-marker {
 .plans .icon {
   grid-area: 1 / 2 / 3;
 }
+.plans [data-do='write']:last-child .icon {
+  padding: 8px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--red);
+  color: #fff;
+}
+.between {
+  padding: 22px var(--side) 4px;
+  color: var(--muted);
+  font-size: 21px;
+}
+
+/* ------------------------------------------------------------------ fields for text and dates */
+
+.form {
+  display: grid;
+  gap: 6px;
+  padding: 16px var(--side);
+}
+.form label:not(.check), .form .label, .card label[for='note'] {
+  padding-top: 6px;
+  font-weight: 600;
+}
+.form input, .card input[type='text'], .starting input, .find input {
+  width: 100%;
+  min-height: 50px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1.5px solid var(--steel);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 17px;
+  text-align: start;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.form input::placeholder, .card input::placeholder, .find input::placeholder {
+  color: var(--muted);
+}
+input[type='date'] {
+  display: block;
+}
+input::-webkit-date-and-time-value {
+  text-align: start;
+}
+.form .go {
+  margin-top: 10px;
+}
 
 /* ------------------------------------------------------------------ schedule and log */
 
@@ -858,18 +916,74 @@ summary::-webkit-details-marker {
 }
 .top .mine {
   display: flex;
+  align-items: center;
   gap: 6px;
+  padding: 0;
+  margin-inline-end: auto;
   color: #fff;
   font-weight: 600;
 }
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.starting .pills {
+  padding-bottom: 12px;
+}
 .follow {
   min-height: 48px;
-  margin-top: 12px;
   padding: 0 24px;
   border-radius: 24px;
   background: var(--yellow);
   color: #14161a;
   font-weight: 700;
+}
+.follow.plain {
+  background: #ffffff26;
+  color: #fff;
+}
+.switch {
+  flex-wrap: wrap;
+}
+.switch .new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.switch .new .icon {
+  width: 20px;
+  height: 20px;
+}
+.top .begin {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding-top: 2px;
+}
+.top .link {
+  min-width: 44px;
+  color: #fff;
+}
+.starting {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.starting label {
+  font-weight: 600;
+}
+.starting input {
+  border: 0;
+  background: #fff;
+  color: #14161a;
+  color-scheme: light;
+}
+.top .starting p {
+  padding: 0;
 }
 .weeks {
   display: flex;
@@ -956,7 +1070,7 @@ summary::-webkit-details-marker {
 .off b {
   font-weight: 600;
 }
-.items button {
+.items > li > button {
   display: flex;
   align-items: start;
   gap: 12px;
@@ -1093,6 +1207,223 @@ summary::-webkit-details-marker {
   color: var(--link);
 }
 
+/* ------------------------------------------------------------------ writing a schedule */
+
+.top .when {
+  padding: 0;
+}
+.parts {
+  border-top: 1px solid var(--line);
+}
+.part {
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: var(--top);
+}
+.part h2 button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 12px;
+  width: 100%;
+  padding: 12px var(--side);
+  text-align: start;
+}
+.part h2 b {
+  font: inherit;
+  font-size: 25px;
+}
+.part h2 span {
+  grid-row: 2;
+  color: var(--muted);
+  font: 400 15px/1.45 system-ui, -apple-system, 'Segoe UI', 'Noto Sans Arabic', Tahoma, sans-serif;
+}
+.part h2 .icon {
+  grid-area: 1 / 2 / 3;
+}
+[aria-expanded] > .icon:last-child {
+  color: var(--muted);
+  transition: rotate 0.2s;
+}
+[aria-expanded='true'] > .icon:last-child {
+  rotate: 180deg;
+}
+.part.open {
+  padding-bottom: 20px;
+  border-bottom-width: 8px;
+}
+.part.open > h2 {
+  background: var(--fill);
+}
+.part > .form {
+  padding-block: 8px 14px;
+}
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  gap: 5px;
+}
+@media (max-width: 370px) {
+  .weekdays {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.weekdays button {
+  min-height: 48px;
+  border-radius: 10px;
+  background: var(--fill);
+  font-size: clamp(12px, 3.6vw, 16px);
+  font-weight: 600;
+}
+.weekdays [aria-pressed='true'] {
+  background: var(--plate);
+  color: #fff;
+}
+.part .items {
+  border-top: 1px solid var(--line);
+}
+.item {
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: var(--top);
+}
+.item.tied {
+  border-bottom-style: dashed;
+}
+.items > .item > button {
+  align-items: center;
+}
+.item .names .names {
+  gap: 0;
+}
+.item .names .icon {
+  flex: none;
+}
+.item .card {
+  padding-top: 8px;
+}
+.add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: calc(100% - 2 * var(--side));
+  min-height: 56px;
+  margin: 16px var(--side) 4px;
+  padding: 6px 14px;
+  border: 2px dashed var(--link);
+  border-radius: 14px;
+  color: var(--link);
+  font: 400 21px/1.25 var(--head);
+}
+.add small {
+  display: block;
+  color: var(--muted);
+  font: 400 14px/1.4 system-ui, -apple-system, 'Segoe UI', 'Noto Sans Arabic', Tahoma, sans-serif;
+}
+.part > .buttons {
+  padding: 10px var(--side) 0;
+}
+.buttons .wide {
+  flex-basis: 100% !important;
+}
+.buttons.four {
+  flex-wrap: nowrap;
+}
+.buttons.four button {
+  flex-basis: 0;
+}
+#more {
+  border-block: 1px solid var(--line);
+}
+#more .row {
+  min-height: 48px;
+  padding: 0;
+  font-weight: 600;
+}
+#more[open] {
+  padding-bottom: 14px;
+}
+#more .choices button {
+  padding-inline: 2px;
+}
+
+.finder {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding-bottom: 10px;
+}
+.finder .when b {
+  color: #fff;
+  font: 400 26px/1.2 var(--head);
+}
+.when .done {
+  padding: 0 20px;
+  border-radius: 22px;
+  background: var(--yellow);
+  color: #14161a;
+  font-weight: 700;
+}
+.find {
+  position: relative;
+}
+.find .icon {
+  position: absolute;
+  inset-inline-start: 12px;
+  bottom: 13px;
+  color: #59606d;
+}
+.find input {
+  padding-inline-start: 44px;
+  border: 0;
+  background: #fff;
+  color: #14161a;
+  color-scheme: light;
+}
+#groups {
+  display: flex;
+  gap: 6px;
+  margin: 10px calc(-1 * var(--side)) 0;
+  padding: 0 var(--side);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#groups::-webkit-scrollbar {
+  display: none;
+}
+#groups button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: #0b215080;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+#groups [aria-pressed='true'] {
+  background: #fff;
+  color: #14161a;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px var(--side);
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+.choice .mark {
+  flex: none;
+  background: var(--fill);
+  color: var(--link);
+}
+.choice[aria-pressed='true'] .mark {
+  background: var(--plate);
+  color: #fff;
+}
+
 /* ------------------------------------------------------------------ bottom */
 
 #tabs {
@@ -1178,6 +1509,8 @@ summary::-webkit-details-marker {
   bottom: calc(var(--nav) + 80px);
 }
 #toast button {
+  flex: none;
+  min-width: 48px;
   min-height: 44px;
   font-weight: 700;
   text-decoration: underline;
@@ -1189,7 +1522,7 @@ summary::-webkit-details-marker {
   position: relative;
   top: 0;
 }
-.typing :is(#tabs, #rest) {
+:is(.typing, .picking) :is(#tabs, #rest) {
   display: none;
 }
 
@@ -1223,7 +1556,7 @@ summary::-webkit-details-marker {
     padding-bottom: 96px;
     background: var(--paper);
   }
-  :is(#week, #log) > * {
+  :is(#week, #log, #edit) > * {
     padding-inline: max(var(--side), calc(50vw - 340px));
   }
   .typing :is(#tabs, #rest) {

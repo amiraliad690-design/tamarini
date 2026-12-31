@@ -19,11 +19,11 @@ function hash(files) {
 
 /**
  * `files` is what the phone needs to open the app. The motions are kept one by one when they are played,
- * and fetched again when one of them changed.
+ * and fetched again when tools/pack.mjs gave them another version.
  */
 export function shell() {
   const files = ['index.html', 'app.css', 'manifest.webmanifest', 'motion/index.json', 'motion/thumbs.webp', ...['js', 'vendor', 'fonts', 'icons', 'licences'].flatMap(within)].sort()
-  return { VERSION: hash(files), MOTIONS: hash(within('motion')), FILES: ['./', ...files] }
+  return { VERSION: hash(files), MOTIONS: JSON.parse(read('motion/index.json')).version, FILES: ['./', ...files] }
 }
 
 if (process.argv[1] === import.meta.filename) {

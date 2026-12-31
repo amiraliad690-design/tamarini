@@ -1,5 +1,5 @@
 // Small helpers for all screens.
-import { EXERCISES } from './exercises.js'
+import { EXERCISES, PLANNED_CLIPS } from './exercises.js'
 import { loggedText } from './words.js'
 
 class Html extends String {}
@@ -37,28 +37,43 @@ const PATHS = {
   next: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
   back: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
   down: '<path d="m5.5 9.5 6.5 6.5 6.5-6.5"/>',
+  up: '<path d="m5.5 14.5 6.5-6.5 6.5 6.5"/>',
   minus: '<path d="M5.5 12h13" stroke-width="2.8"/>',
   plus: '<path d="M5.5 12h13M12 5.5v13" stroke-width="2.8"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
   video: '<rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10.2 9.3v5.4l4.6-2.7z" fill="currentColor" stroke-width="1"/>',
 }
 export const icon = (name) =>
   new Html(`<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>`)
 
-/** The pictures in motion/thumbs.webp stand in the order of exercises.js, ten in a row. */
-const PICTURES = [...new Set(Object.values(EXERCISES).flatMap((e) => e.clip ?? []))]
-const ROWS = Math.ceil(PICTURES.length / 10)
+/** The pictures for the three plans stand in motion/thumbs.webp, ten in a row. The others are files of their own. */
+const ROWS = Math.ceil(PLANNED_CLIPS.length / 10)
+/** The file with the picture of a clip, or null when it is in the sheet. */
+export const pictureOf = (clip) => (PLANNED_CLIPS.includes(clip) ? null : `motion/thumbs/${clip}.webp`)
 
 export function picture(x) {
-  const i = PICTURES.indexOf(EXERCISES[x].clip)
-  if (i < 0) return html`<span class="picture none">${icon('bar')}</span>`
-  return html`<span class="picture" style="background-position:${((i % 10) / 9) * 100}% ${(Math.floor(i / 10) / (ROWS - 1)) * 100}%"></span>`
+  const { clip } = EXERCISES[x]
+  if (!clip) return html`<span class="picture none">${icon('bar')}</span>`
+  const i = PLANNED_CLIPS.indexOf(clip)
+  if (i < 0) return html`<img class="picture" src="${pictureOf(clip)}" width="66" height="66" loading="lazy" decoding="async" alt="">`
+  return html`<span class="picture sheet" style="background-position:${((i % 10) / 9) * 100}% ${(Math.floor(i / 10) / (ROWS - 1)) * 100}%"></span>`
 }
+
+/** A number with minus and plus. `action` is what they do. */
+export const field = (id, label, value, placeholder, action = 'step') => html`<div class="field">
+  <label for="${id}">${label}</label>
+  <div>
+    <button type="button" data-do="${action}" data-for="${id}" data-by="-1" data-hold aria-label="أقل">${icon('minus')}</button>
+    <input id="${id}" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${value}" placeholder="${placeholder}">
+    <button type="button" data-do="${action}" data-for="${id}" data-by="1" data-hold aria-label="أكثر">${icon('plus')}</button>
+  </div>
+</div>`
 
 /** The line of a <details> that is always shown. Safari only lays out what is inside it, not the summary itself. */
 export const summary = (content) => html`<summary><span class="row">${content}${icon('down')}</span></summary>`
 
-/** On an iPhone, the app on the home screen does not see what was logged in the browser. */
-export const homeScreen = () => !framed && navigator.standalone === false && html`<div class="band"><p><b>ضيفه لشاشتك الرئيسية قبل ما تسجّل</b> من زر المشاركة اختر «إضافة إلى الشاشة الرئيسية». اللي تسجّله هنا بالمتصفح ما ينتقل له.</p></div>`
+/** On an iPhone, the app on the home screen does not see what was written or logged in the browser. */
+export const homeScreen = () => !framed && navigator.standalone === false && html`<div class="band"><p><b>ضيفه لشاشتك الرئيسية قبل ما تبدأ</b> من زر المشاركة اختر «إضافة إلى الشاشة الرئيسية». اللي تكتبه وتسجّله هنا بالمتصفح ما ينتقل له.</p></div>`
 
 /** Logged sets in one line, the heavy one in red. */
 export const results = (sets) => html`${sets.map((set) => html`<span class="set ${set.heavy && 'heavy'}">${loggedText(set)}</span>`)}`

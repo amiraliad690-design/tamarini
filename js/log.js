@@ -1,10 +1,10 @@
 // The third screen: what was logged, the weights of every exercise, and the backup.
-import { EXERCISES } from './exercises.js'
+import { EXERCISES, PLANNED_CLIPS } from './exercises.js'
 import { best, history } from './history.js'
-import { planOf } from './schedule.js'
+import { planOf, plans } from './schedule.js'
 import { exercisesOf, minutesOf, titleOf } from './summary.js'
-import { $, actions, copy, framed, homeScreen, html, picture, results, summary, toast } from './ui.js'
-import { dateText, kilos, loggedText, ltr, setCount } from './words.js'
+import { $, actions, copy, framed, homeScreen, html, picture, pictureOf, results, summary, toast } from './ui.js'
+import { dateText, kilos, loggedText, ltr, planCount, sessionCount, setCount } from './words.js'
 
 let app
 let tab = 'sessions'
@@ -29,6 +29,7 @@ export function render() {
       </div>
     </header>
     ${tab === 'settings' ? settings() : !sessions.length ? html`<p class="empty">ما سجّلت شي للحين. أول مجموعة تسجّلها في شاشة اليوم بتطلع هنا.</p>` : tab === 'sessions' ? list(sessions) : weights(sessions)}`
+  if (tab === 'settings') showSize().catch(() => {})
 }
 
 // ------------------------------------------------------------------ sessions
@@ -92,10 +93,10 @@ function settings() {
   const { sound } = app.store.state
   return html`${homeScreen()}<section class="settings">
     <h2>نسخة احتياطية</h2>
-    <p>تسجيلك محفوظ على هذا الجوال بس. خذ نسخة كل فترة، عشان ما يضيع إذا ضاع الجوال أو تغيّر.</p>
+    <p>تسجيلك وجداولك محفوظة على هذا الجوال بس. خذ نسخة كل فترة، عشان ما تضيع إذا ضاع الجوال أو تغيّر.</p>
     <div class="buttons"><button type="button" class="go" data-do="backup">${framed ? 'انسخ النسخة' : 'احفظ نسخة'}</button></div>
     <h2>استرجاع نسخة</h2>
-    <p>الاسترجاع يضيف الجلسات الناقصة، وما يمسح شي.</p>
+    <p>الاسترجاع يضيف الجلسات والجداول الناقصة، وما يمسح شي.</p>
     <div class="buttons"><label class="button">اختر الملف<input type="file" id="file" accept=".json,.txt,application/json,text/plain"></label></div>
     <label for="paste">أو الصق النسخة هنا</label>
     <textarea id="paste" rows="3" dir="ltr"></textarea>
@@ -103,18 +104,34 @@ function settings() {
     <h2>صوت الراحة</h2>
     <label class="check"><input type="checkbox" id="sound" ${sound && 'checked'}> رنّة لما تخلص الراحة والتطبيق مفتوح</label>
     ${navigator.serviceWorker?.controller && html`<h2>بدون إنترنت</h2>
-      <p>كل حركة تفتحها تنحفظ على جوالك. تقدر تنزّلها كلها مرة وحدة، حوالي 26 ميجا.</p>
-      <div class="buttons"><button type="button" id="all" data-do="download">نزّل كل الحركات</button></div>`}
+      <p>كل حركة تفتحها تنحفظ على جوالك. تقدر تنزّل حركات تمارينك كلها مرة وحدة<span id="all-size"></span>.</p>
+      <div class="buttons"><button type="button" id="all" data-do="download">نزّل الحركات</button></div>`}
     <h2>المصادر</h2>
-    <p>التمارين والأرقام من ملفات خططك. الحركات والأجهزة والخط من مشاريع مفتوحة المصدر، وهذي رخصها:</p>
+    <p>تمارين البرامج الجاهزة وأرقامها من ملفاتها. الحركات والأجهزة والخط من مشاريع مفتوحة المصدر، وهذي رخصها:</p>
     <ul class="licences">${[['talktofit-3d-exercises', 'talktofit-3d-exercises'], ['gym3d', 'gym3d'], ['three', 'three.js'], ['lalezar', 'Lalezar']].map(([file, name]) => html`<li><a href="licences/${file}.txt" target="_blank" rel="noopener" lang="en" dir="ltr">${name}</a></li>`)}</ul>
   </section>`
 }
 
-/** Fetches every motion once, so that the service worker keeps it. */
+/** The motions of the plans on this phone. Whoever follows a schedule of their own does not need the ones of the three plans. */
+async function needed() {
+  const own = plans().filter((plan) => plan.own)
+  const clips = own.flatMap((plan) => Object.values(plan.days)).flatMap((day) => day.steps).flatMap((step) => EXERCISES[step.options[0].id].clip ?? [])
+  if (!planOf(app.store.state.plan)?.own) clips.push(...PLANNED_CLIPS)
+  const unique = [...new Set(clips)]
+  return { files: await app.stage.library.allOf(unique), pictures: unique.flatMap((clip) => pictureOf(clip) ?? []) }
+}
+
+async function showSize() {
+  const { files } = await needed()
+  const size = [...files.values()].reduce((a, b) => a + b, 0)
+  if ($('all-size')) $('all-size').textContent = `، حوالي ${Math.max(1, Math.round(size / 1e6))} ميجا`
+}
+
+/** Fetches the motions once, so that the service worker keeps them. */
 async function download() {
   const button = $('all')
-  const files = await app.stage.library.all()
+  const { files: sizes, pictures } = await needed()
+  const files = [...sizes.keys(), ...pictures]
   const queue = [...files]
   let done = 0
   button.disabled = true
@@ -130,7 +147,7 @@ async function download() {
   }
   try {
     await Promise.all([next(), next(), next(), next()])
-    button.textContent = 'كل الحركات على جوالك'
+    button.textContent = 'كل حركات تمارينك على جوالك'
   } catch {
     button.textContent = 'كمّل التنزيل'
     button.disabled = false
@@ -140,10 +157,12 @@ async function download() {
 
 function restore(text) {
   try {
+    const before = plans().length
     const added = app.store.import(text)
-    app.imported()
+    app.changed()
     render()
-    toast(added ? `رجعت ${added} من جلساتك` : 'كل جلسات النسخة موجودة عندك')
+    const news = [added && sessionCount(added), plans().length > before && planCount(plans().length - before)].filter(Boolean)
+    toast(news.length ? `رجع لك: ${news.join('، و')}` : 'كل اللي بالنسخة موجود عندك')
   } catch {
     toast('هذي مو نسخة من هالتطبيق')
   }

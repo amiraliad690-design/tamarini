@@ -37,8 +37,8 @@ function reachedTop({ session, sets }, heavy) {
   return planned.length > 0 && planned[0].unit === 'reps' && Boolean(planned[0].hi) && done.length >= planned.length && done.every((set) => set.r >= planned[0].hi)
 }
 
-/** The weight step of the buttons: dumbbells go up by one, plates and stacks by two and a half. */
-export const grain = (x) => (EXERCISES[x].db ? 1 : 2.5)
+/** The weight step of the buttons: dumbbells go up by one, kettlebells by four, plates and stacks by two and a half. */
+export const grain = (x) => (EXERCISES[x].db ? 1 : EXERCISES[x].kb ? 4 : 2.5)
 const lighter = (kg, x) => Math.floor(kg / grain(x)) * grain(x)
 
 /**
@@ -63,9 +63,9 @@ export function suggest({ plan, phase, sets, x, logged, earlier }) {
     const share = (last.length || heavy ? 1 : 0.9) * (phase.percent / 100)
     w = from.w && share < 1 ? lighter(from.w * share, x) : from.w
     if (last.length && !phase.light && reachedTop(before, heavy)) {
-      const { leg, db } = EXERCISES[x]
+      const { leg, db, kb } = EXERCISES[x]
       const { raise: by } = plan
-      raise = ((db && by.db) || (leg ? by.leg : by.other)) * (EXERCISES[x].help ? -1 : 1)
+      raise = ((db && by.db) || (kb && by.kb) || (leg ? by.leg : by.other)) * (EXERCISES[x].help ? -1 : 1)
     }
   } else if (logged.some((s) => s.x === x && s.w)) {
     w = lighter(heaviest(logged.filter((s) => s.x === x)).w * 0.9, x)

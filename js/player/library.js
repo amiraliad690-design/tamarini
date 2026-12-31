@@ -89,11 +89,11 @@ export class Library {
     return `${this.base}/skin.jpg`
   }
 
-  /** The addresses of all files, for downloading everything. */
-  async all() {
-    const { clips, rigs, equipment } = await this.index()
-    const paths = Object.entries({ clips, rigs, equipment }).flatMap(([folder, files]) => Object.keys(files).map((name) => `${this.base}/${folder}/${name}.bin`))
-    return [this.skin, ...paths]
+  /** The addresses of all files behind some clips, each with its size. */
+  async allOf(ids) {
+    const { skin } = await this.index()
+    const needs = await Promise.all(ids.map((id) => this.needs(id)))
+    return new Map([[this.skin, skin], ...needs.flat().map(([path, size]) => [`${this.base}/${path}`, size])])
   }
 
   /** Asks once more for what was loaded, so that a service worker that has just started can keep it. */

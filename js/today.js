@@ -1,10 +1,10 @@
 // The first screen: the exercises of the day with their motion, and logging.
 import { EXERCISES } from './exercises.js'
 import { grain, history, suggest } from './history.js'
-import { PLANS } from './plans.js'
-import { afterFor, coming, follow, planOf, sessionOf, setsFor, trainingDay, upNext, visible } from './schedule.js'
+import { afterFor, coming, follow, planOf, sessionOf, setsFor, trainingDay, upNext, visible, weekOf } from './schedule.js'
+import * as start from './start.js'
 import { minutesOf, sessionText } from './summary.js'
-import { $, actions, copy, homeScreen, html, icon, makeRoom, picture, results, summary, toast } from './ui.js'
+import { $, actions, copy, field, html, icon, makeRoom, picture, results, summary, toast } from './ui.js'
 import {
   MISTAKES, MUSCLES, UNITS, dateText, kilos, loggedText, ltr, readNumber, restText, setCount, setsText, target,
 } from './words.js'
@@ -46,15 +46,21 @@ export const clear = () => keep(fresh(''))
 
 // ------------------------------------------------------------------ what is on the screen
 
+/** Starts over on another day, and when the session that was open is gone from its plan. */
+function look() {
+  const now = trainingDay(app.store.state.sessions)
+  if (live.day !== now || (live.view && planOf(live.view.plan)?.order[live.view.at] === undefined)) live = fresh(now)
+  return now
+}
+
 function read() {
   const { store } = app
   const { sessions, since } = store.state
-  const now = trainingDay(sessions)
-  if (live.day !== now) live = fresh(now)
+  const now = look()
   const { view } = live
   const day = view?.day ?? now
   const plan = planOf(view?.plan ?? store.state.plan)
-  const next = view ?? upNext(plan, sessions, day, since)
+  const next = view ? { ...view, ...(plan.own && { week: weekOf(plan, day) }) } : upNext(plan, sessions, day, since)
   const soon = !view && next.rest ? coming(plan, sessions, day, since) : null
   const { week, at } = soon ?? next
   const place = { plan: plan.id, week, at, day }
@@ -74,6 +80,7 @@ function read() {
     ...{ plan, week, at, day, place, session, logged, steps, now },
     past: day !== now,
     rest: next.rest ?? null,
+    start: next.start,
     soon,
     entry: steps.find((s) => s.step.key === open),
     total: steps.reduce((n, s) => n + s.sets.length, 0),
@@ -103,11 +110,19 @@ const nameOf = ({ id, hint }) => EXERCISES[id].ar + (hint ? ` (${hint})` : '')
 
 export function render() {
   const { store, stage } = app
-  if (!store.state.plan) return start()
+  const { plan: id } = store.state
+  look()
+  // A session of the log can be opened without following any plan.
+  if (start.asking() || (!live.view && (!id || planOf(id).sequence?.length === 0))) {
+    ring(0)
+    $('stage-name').firstElementChild.hidden = true
+    stage.show('barbell-bench')
+    return start.render()
+  }
   const now = read()
   const { plan, week, session, steps, entry, count, total, rest, soon } = now
   const { phase } = session
-  const complete = count === total
+  const complete = total > 0 && count === total
 
   $('head').innerHTML = html`
     <p class="when">
@@ -116,22 +131,22 @@ export function render() {
         : html`<span>${dateText(now.day)}</span>`}
       <button type="button" data-do="tab" data-tab="week">${plan.name}، ${ltr(`الأسبوع ${week}`)}${icon('next')}</button>
     </p>
-    <h1>${rest ? 'اليوم راحة' : session.title}</h1>
+    <h1>${now.start ? start.title(now.start, now.now) : rest ? 'اليوم راحة' : session.title}</h1>
     <p class="count">${!rest && (complete ? html`${icon('check')} كاملة` : html`<b>${count}</b> من ${setCount(total)}`)}</p>
     <p class="focus">${rest ?? (now.past ? dateText(now.day, { year: true }) : session.focus)}</p>`
 
   $('list').innerHTML = html`
     ${!store.kept && html`<div class="band"><p><b>التسجيل ما ينحفظ هنا.</b> متصفحك مانع الحفظ. افتح التطبيق بنافذة عادية، مو خاصة.</p></div>`}
-    ${soon && html`<div class="band"><p><b>الجاية: ${session.title}، ${dateText(soon.day)}</b> تبي تتمرن اليوم؟ سجّل عادي، والترتيب يكمّل من مكانه.</p></div>`}
+    ${soon && html`<div class="band"><p><b>${now.start ? 'أول تمرين' : 'الجاية'}: ${session.title}، ${dateText(soon.day)}</b> تبي تتمرن اليوم؟ سجّل عادي${!plan.own && '، والترتيب يكمّل من مكانه'}.</p></div>`}
     ${phase.notice && html`<div class="band"><p><b>${phase.name}</b> ${phase.about}</p></div>`}
     ${before(now)}
     ${steps.map((s, i) => row(now, s, steps[i + 1]?.step.number === s.step.number))}
     ${complete && finish(now)}`
 
   makeRoom()
-  stage.show(entry?.option.id ?? stage.x ?? steps[0].option.id)
+  stage.show(entry?.option.id ?? stage.x ?? steps[0]?.option.id ?? 'barbell-bench')
   $('stage-name').firstElementChild.hidden = Boolean(entry)
-  ring(count / total)
+  ring(total && count / total)
   showFacts()
   const after = steps[steps.indexOf(entry) + 1]
   if (entry && after) stage.prepare(after.option.id)
@@ -145,7 +160,7 @@ function ring(part) {
 
 function before({ plan, session }) {
   const { phase, tip } = session
-  return html`<details id="before" ${live.before && 'open'}>
+  return plan.warmup.length > 0 && html`<details id="before" ${live.before && 'open'}>
     ${summary(html`<b>قبل ما تبدأ</b><span>الإحماء وملاحظات الأسبوع</span>`)}
     <h3>الإحماء</h3>
     <ul>${plan.warmup.map((line) => html`<li>${line}</li>`)}</ul>
@@ -163,7 +178,7 @@ function row(now, s, tied) {
       ${!open && picture(option.id)}
       <span class="names">
         <b><i>${step.number}${step.letter}</i> ${nameOf(option)}</b>
-        <span class="en" lang="en" dir="ltr">${option.english}</span>
+        ${option.english && html`<span class="en" lang="en" dir="ltr">${option.english}</span>`}
         ${!open && html`<span class="sum">${done.length ? done.map((set) => html`<span>${loggedText(set)}</span>`) : setsText(sets, after)}</span>`}
       </span>
       ${complete ? html`<span class="mark">${icon('check')}<span class="hidden">خلص</span></span>` : !open && html`<span class="mini" aria-hidden="true">${sets.map((set, i) => html`<i class="${set.heavy && 'heavy'} ${i < done.length && 'on'}"></i>`)}</span>`}
@@ -176,6 +191,8 @@ function row(now, s, tied) {
 
 /** The fields of the form and what they mean in a set. */
 const FIELDS = { weight: 'w', reps: 'r' }
+/** Whether a set may be logged without a weight. */
+const mayBeBare = ({ body, bare, own }) => Boolean(body || bare || own)
 
 /** What stands in the two fields: the set that is being changed, what was typed, or the suggestion. */
 function values(now, { option, sets, done }) {
@@ -192,18 +209,19 @@ function card(now, s) {
   const index = editing ? live.edit : done.length
   const extra = index >= sets.length
   const last = history(now.earlier, option.id)[0]
-  const weight = x.help ? 'وزن المساعدة' : x.body ? 'وزن إضافي' : x.db ? 'وزن الدمبل الواحد' : 'الوزن'
+  const weight = x.help ? 'وزن المساعدة' : x.body ? 'وزن إضافي' : x.db ? 'وزن الدمبل الواحد' : x.kb ? 'وزن الكيتل بل' : 'الوزن'
+  const top = `آخر مرة وصلت أعلى رقم ${sets[index]?.heavy ? 'بالثقيلة' : 'بكل المجموعات'}.`
   const { light, percent } = now.session.phase
   const place = `${index + 1} من ${sets.length}`
 
   return html`<div class="card">
     ${bar(s, index)}
     ${!editing && hint.raise && hint.w !== null && live.draft.w === undefined && html`<p class="raise">
-      <span>آخر مرة وصلت أعلى رقم ${sets[index]?.heavy ? 'بالثقيلة' : 'بكل المجموعات'}. خطتك تقول ${hint.raise > 0 ? 'زِد الوزن' : 'خفّف المساعدة'}.</span>
+      <span>${top} ${now.plan.own ? `تبي ${hint.raise > 0 ? 'تزيد الوزن' : 'تخفّف المساعدة'}؟` : `خطتك تقول ${hint.raise > 0 ? 'زِد الوزن' : 'خفّف المساعدة'}.`}</span>
       <button type="button" data-do="raise" data-w="${hint.w + hint.raise}" data-r="${sets[index]?.lo ?? r}">${ltr(`${hint.raise > 0 ? '+' : '−'}${kilos(Math.abs(hint.raise))}`)} كجم</button>
     </p>`}
-    <div class="fields">
-      ${field('weight', html`${weight} <small>كجم</small>`, w === null ? '' : kilos(w), x.body ? 'بدون' : 'اكتب')}
+    <div class="fields ${x.bare && 'one'}">
+      ${!x.bare && field('weight', html`${weight} <small>كجم</small>`, w === null ? '' : kilos(w), mayBeBare(x) ? 'بدون' : 'اكتب')}
       ${field('reps', html`${UNITS[unit].name} ${aim(sets[index])}`, r ?? '', 'اكتب')}
     </div>
     ${!editing && light && percent < 100 && hint.w !== null && !done.length && html`<p class="note">حسبناها ${ltr(`${percent}%`)} من وزنك بآخر أسبوع عادي.</p>`}
@@ -219,24 +237,15 @@ function card(now, s) {
     <dl>
       ${last && html`<div><dt>آخر مرة</dt><dd>${dateText(last.session.day)}${last.light && '، أسبوع تخفيف'}<br>${results(last.sets)}</dd></div>`}
       <div><dt>الراحة</dt><dd>${restText(step.rest, step.letter)}</dd></div>
-      <div><dt>العضلة</dt><dd>${step.muscle}</dd></div>
+      ${step.muscle && html`<div><dt>العضلة</dt><dd>${step.muscle}</dd></div>`}
       ${step.note && html`<div><dt>ملاحظة</dt><dd>${step.note}</dd></div>`}
       ${after?.startsWith('drop') && now.plan.drop && html`<div><dt>الدروب ست</dt><dd>${now.plan.drop}</dd></div>`}
       ${x.diff && html`<div><dt>الحركة</dt><dd>${x.diff}</dd></div>`}
     </dl>
     <div id="facts"></div>
-    <a class="video" href="https://www.youtube.com/results?search_query=${encodeURIComponent(`${option.english} proper form tutorial`)}" target="_blank" rel="noopener">${icon('video')}فيديو الأداء</a>
+    <a class="video" href="https://www.youtube.com/results?search_query=${encodeURIComponent(option.english ? `${option.english} proper form tutorial` : `طريقة أداء ${x.ar}`)}" target="_blank" rel="noopener">${icon('video')}فيديو الأداء</a>
   </div>`
 }
-
-const field = (id, label, value, placeholder) => html`<div class="field">
-  <label for="${id}">${label}</label>
-  <div>
-    <button type="button" data-do="step" data-for="${id}" data-by="-1" data-hold aria-label="أقل">${icon('minus')}</button>
-    <input id="${id}" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${value}" placeholder="${placeholder}">
-    <button type="button" data-do="step" data-for="${id}" data-by="1" data-hold aria-label="أكثر">${icon('plus')}</button>
-  </div>
-</div>`
 
 /** The sets as plates on a bar: red for the heavy one, filled when done. */
 function bar({ sets, done, after }, index) {
@@ -293,16 +302,6 @@ function finish({ plan, day, now, logged, past }) {
   </section>`
 }
 
-// ------------------------------------------------------------------ the first start
-
-function start() {
-  $('head').innerHTML = html`<h1>أي برنامج ماشي عليه الحين؟</h1><p class="focus">تقدر تغيّره أي وقت من الجدول.</p>`
-  $('list').innerHTML = html`${homeScreen()}<div class="plans">${PLANS.map((plan) => html`<button type="button" data-do="choose" data-id="${plan.id}"><b>${plan.name}</b><span>${plan.about}</span>${icon('next')}</button>`)}</div>`
-  ring(0)
-  $('stage-name').firstElementChild.hidden = true
-  app.stage.show('barbell-bench')
-}
-
 // ------------------------------------------------------------------ actions
 
 /** Puts an exercise right under the stage. */
@@ -310,7 +309,7 @@ const move = (element) => element?.scrollIntoView({ block: 'start', behavior: ca
 
 /** After a break in the middle of a session, the app opens where it was left. */
 export function resume() {
-  if (!app.store.state.plan) return
+  if (!$('list').querySelector('.step')) return
   const { count, entry } = read()
   if (count && entry) $(`step-${entry.step.key}`).scrollIntoView()
 }
@@ -323,12 +322,6 @@ export function show(view, key) {
 }
 
 Object.assign(actions, {
-  choose({ id }) {
-    app.choose(id)
-    render()
-    scrollTo(0, 0)
-  },
-
   back() {
     clear()
     render()
@@ -392,7 +385,7 @@ Object.assign(actions, {
     const { step, option, sets, done } = entry
     const { w, r } = values(now, entry)
     const { unit } = sets[0]
-    if (w === null && !EXERCISES[option.id].body) return ask('weight', 'اكتب الوزن أول')
+    if (w === null && !mayBeBare(EXERCISES[option.id])) return ask('weight', 'اكتب الوزن أول')
     if (!r) return ask('reps', `اكتب ${UNITS[unit].name} أول`)
     if (done[live.edit]) {
       app.store.change(done[live.edit], { w, r })

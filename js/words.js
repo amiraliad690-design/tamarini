@@ -14,6 +14,8 @@ const count = (n, [one, two, few, many]) => (n === 1 ? one : n === 2 ? two : `${
 export const setCount = (n) => (n ? count(n, ['مجموعة وحدة', 'مجموعتين', 'مجموعات', 'مجموعة']) : 'ولا مجموعة')
 export const exerciseCount = (n) => count(n, ['تمرين واحد', 'تمرينين', 'تمارين', 'تمرين'])
 export const sessionCount = (n) => count(n, ['جلسة وحدة', 'جلستين', 'جلسات', 'جلسة'])
+export const planCount = (n) => count(n, ['جدول واحد', 'جدولين', 'جداول', 'جدول'])
+export const dayCount = (n) => count(n, ['يوم واحد', 'يومين', 'أيام', 'يوم'])
 
 export function dateText(day, { weekday = true, year = false } = {}) {
   const [y, m, d] = day.split('-').map(Number)
@@ -41,6 +43,7 @@ export const UNITS = {
   reps: { name: 'التكرارات', short: '' },
   step: { name: 'الخطوات', short: '' },
   s: { name: 'الثواني', short: ' ث' },
+  min: { name: 'الدقائق', short: ' د' },
   m: { name: 'الأمتار', short: ' م' },
 }
 
@@ -61,7 +64,7 @@ export function setsText(sets, after) {
   const text = groups.map(({ set, n }) => {
     if (set.max) return `${setCount(n)} لأقصى عدد`
     if (!set.lo) return setCount(n)
-    const unit = { reps: '', step: ' خطوات', s: ' ثانية', m: ' متر' }[set.unit]
+    const unit = { reps: '', step: ' خطوات', s: ' ثانية', m: ' متر', min: set.hi >= 3 && set.hi <= 10 ? ' دقائق' : ' دقيقة' }[set.unit]
     return ltr(`${n} × ${range(set)}`) + unit + (set.heavy ? ' ثقيلة' : '') + (SIDE[set.side] ?? '')
   })
   const tail = { drop: '، والأخيرة دروب ست', drops: '، والأخيرة دروب ست مرتين', pause: ' + توقف 10 ث + لأقصى عدد' }[after] ?? ''
@@ -107,6 +110,8 @@ export const MUSCLES = {
   Abductors: 'المؤخرة الجانبية',
   Adductors: 'الفخذ من الداخل',
   Calves: 'السمانة',
+  Tibialis: 'مقدمة الساق',
+  Neck: 'الرقبة',
 }
 
 export const MISTAKES = {
@@ -174,4 +179,83 @@ export const MISTAKES = {
   'Upper back slouches': 'أعلى ظهرك يرتخي وينحني',
   'Weight drifts forward': 'الوزن يروح لقدام',
   'Wrists bend back': 'رسغك ينثني لورا',
+  'Sitting too high': 'جلستك أعلى من اللازم',
+  'Back leaves the wall': 'ظهرك يبعد عن الجدار',
+  'Knee caves in': 'ركبتك تدخل لداخل',
+  'Body tips forward to help': 'تميل بجسمك لقدام عشان تساعد',
+  'Hips bend': 'جسمك ينثني من الحوض',
+  'Stopping too early': 'توقف بدري قبل ما تنزل كفاية',
+  'Hips drop': 'حوضك ينزل',
+  'Feet stay too far out': 'رجولك ما تقرب كفاية',
+  'Hips start too low': 'تبدأ وحوضك نازل زيادة',
+  'Leaning back at the top': 'ترجع بظهرك ورا لما توصل فوق',
+  'Squatting instead of hinging': 'تنزل سكوات بدل ما ترجع بحوضك ورا',
+  'Back stays straight': 'ظهرك يبقى مستقيم وما ينثني',
+  'Knees bend': 'تثني ركبك',
+  'Trunk twists': 'جذعك يلف مع الحركة',
+  'Hips roll back': 'حوضك يلف لورا',
+  'Body leans away': 'جسمك يميل للجهة الثانية',
+  'Hips roll open': 'حوضك يلف ويفتح',
+  'Leg stops halfway': 'رجلك توقف بنص الحركة',
+  'Legs close only halfway': 'رجولك تقفل نص الحركة بس',
+  'Leg slides only halfway': 'رجلك تنزلق نص الحركة بس',
+  'Heels sink only half of the way': 'كعبك ينزل نص الحركة بس',
+  'Toes lift only half of the way': 'أصابعك ترتفع نص الحركة بس',
+  'Feet move only half of the way': 'قدمك تتحرك نص الحركة بس',
+  'Arms go too low': 'ذراعينك تنزل زيادة',
+  'Ribs lift and the back arches': 'صدرك يرتفع وظهرك يتقوّس',
+  'Elbows spread apart': 'أكواعك تتباعد',
+  'Chest swings up': 'ترفع صدرك عشان تساعد',
+  'Arm stops short': 'ذراعك توقف قبل ما تكمّل الحركة',
+  'Elbows go too high': 'أكواعك ترتفع زيادة',
+  'Elbow leaves the side': 'كوعك يبعد عن جنبك',
+  'Forearms lift off the legs': 'ساعدك يرتفع عن رجلك',
+  'Chest stays far from the bar': 'صدرك ما يوصل للبار',
+  'Chest stays far from the door': 'صدرك ما يوصل للباب',
+  'Hips turn with the row': 'حوضك يلف مع السحب',
+  'Legs kick to help': 'ترفس برجولك عشان تساعد',
+  'Legs drop': 'رجولك تنزل',
+  'Head pokes forward': 'راسك يطلع لقدام',
+  'Knees pull up': 'ترفع ركبك',
+  'Chest caves in': 'صدرك يدخل لداخل',
+  'Handles stop too high': 'المقابض توقف قبل ما تكمّل السحب',
+  'Chin is pulled to the chest': 'ذقنك لاصق بصدرك',
+  'Lower back lifts off the floor': 'أسفل ظهرك يرتفع عن الأرض',
+  'Only the arms move': 'ذراعينك تتحرك وجذعك ثابت',
+  'Chest rolls forward': 'صدرك يلف لقدام',
+  'Trunk gives way to the pull': 'جذعك يلف مع السحب',
+  'Bending forward as well': 'تميل لقدام مع الجنب',
+  'Back rounds in the pull': 'ظهرك ينحني وأنت تسحب',
+  'Catching with stiff legs': 'تستقبل الوزن ورجولك مستقيمة',
+  'Arms do not lock out': 'ما تفرد ذراعينك للآخر فوق',
+  'Eyes leave the weight': 'تبعد عيونك عن الوزن',
+  'Knees bend too much': 'تثني ركبك زيادة',
+  'Landing on stiff legs': 'تنزل من القفزة ورجولك مستقيمة',
+  'Arms stop too early': 'ذراعينك توقف بدري',
+  'Hanging on the straps': 'ترمي وزنك على الحبال',
+  'Head lifts off the mat': 'راسك يرتفع عن الأرض',
+  'Not far enough': 'ما توصل للمدى الكافي',
+  'Knee bends only a little': 'ركبتك تنثني شوي بس',
+  'Lower back arches too much': 'أسفل ظهرك يتقوّس زيادة',
+  'Leg does not reach down': 'رجلك ما تنزل للآخر',
+  'Head hangs back': 'راسك يطيح لورا',
+  'Hips roll back with the chest': 'حوضك يلف مع صدرك',
+  'Back moves only a little': 'ظهرك يتحرك شوي بس',
+  'Shoulders sink to the ears': 'كتوفك تغوص صوب أذنك',
+  'Heel comes off the floor': 'كعبك يرتفع عن الأرض',
+  'Hip drops to the side': 'حوضك ينزل على جنب',
+  'Movement is too small': 'الحركة أصغر من اللازم',
+  'Shoulders lift': 'كتوفك ترتفع',
+  'Shoulders lift to help': 'ترفع كتوفك عشان تساعد',
+  'Head moves only a little': 'راسك يتحرك شوي بس',
+  'Foot lands too far in front': 'قدمك تنزل بعيد قدامك',
+  'Too much up and down': 'تنط فوق وتحت زيادة',
+  'Knees stay too low': 'ركبك ما ترتفع كفاية',
+  'Knees point outwards': 'ركبك تفتح للخارج',
+  'Hanging on the handles': 'ترمي وزنك على المقابض',
+  'Leaning too far back': 'ترجع بظهرك ورا زيادة',
+  'Legs stay too straight': 'رجولك مستقيمة زيادة',
+  'Hands drop from the face': 'يدينك تنزل عن وجهك',
+  'Head lifts out of the water': 'راسك يطلع من الماء',
+  'Legs sink': 'رجولك تغطس',
 }

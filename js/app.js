@@ -1,13 +1,15 @@
 import { Rest } from './rest.js'
 import { Stage } from './stage.js'
 import { Store } from './store.js'
+import * as edit from './edit.js'
 import * as log from './log.js'
+import * as start from './start.js'
 import * as today from './today.js'
 import * as week from './week.js'
 import { $, actions, framed, html, icon, makeRoom } from './ui.js'
 import { trainingDay } from './schedule.js'
 
-const SCREENS = { today, week, log }
+const SCREENS = { today, week, log, edit }
 const TABS = [['today', 'اليوم', 'bar'], ['week', 'الجدول', 'days'], ['log', 'السجل', 'log']]
 
 /** Browsers may refuse even to touch the storage, for example in a private window. */
@@ -29,9 +31,11 @@ const app = {
   rest: new Rest({ mayBeep: () => store.state.sound, onchange: () => today.keepTimer() }),
 
   go(to) {
+    if (to !== 'edit') edit.leave()
+    if (to !== 'today') start.cancel()
     scrolled[screen] = scrollY
     screen = to
-    for (const [id] of TABS) $(id).hidden = id !== to
+    for (const id of Object.keys(SCREENS)) $(id).hidden = id !== to
     document.body.dataset.screen = to
     tabs()
     SCREENS[to].render()
@@ -49,11 +53,16 @@ const app = {
   },
 
   show: (view, key) => today.show(view, key),
-  imported: () => today.clear(),
+  lookAt: (id) => week.lookAt(id),
+  /** Draws the open screen again. */
+  refresh: () => SCREENS[screen].render(),
+  /** Forgets what is open on the first screen, because the plans or the log are not the same any more. */
+  changed: () => today.clear(),
 }
 
 function tabs() {
-  $('tabs').innerHTML = html`${TABS.map(([id, name, picture]) => html`<button type="button" data-do="tab" data-tab="${id}" ${id === screen && html`aria-current="page"`}>${icon(picture)}<span>${name}</span></button>`)}`
+  const now = screen === 'edit' ? 'week' : screen
+  $('tabs').innerHTML = html`${TABS.map(([id, name, picture]) => html`<button type="button" data-do="tab" data-tab="${id}" ${id === now && html`aria-current="page"`}>${icon(picture)}<span>${name}</span></button>`)}`
 }
 
 actions.tab = ({ tab }) => {
@@ -137,11 +146,11 @@ async function keepOffline() {
 
 // ------------------------------------------------------------------ start
 
-week.setup(app)
-log.setup(app)
-today.setup(app)
-app.go('today')
-today.resume()
+for (const part of [start, week, log, today, edit]) part.setup(app)
+if (!edit.resume()) {
+  app.go('today')
+  today.resume()
+}
 
 keepOffline()
 

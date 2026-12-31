@@ -6,15 +6,44 @@ const parallel = { concurrency: 4 }
 
 test('today', parallel, async (t) => {
   await Promise.all([
-    t.test('the first start asks for the plan, and remembers it', async (t) => {
+    t.test('the first start asks for the plan and the first day, and remembers them', async (t) => {
       const app = await open(t)
       assert.equal(await app.title(), 'أي برنامج ماشي عليه الحين؟')
-      assert.equal(await app.page.locator('.plans button').count(), 3)
+      assert.equal(await app.page.locator('.plans [data-do=choose]').count(), 3)
       await app.tap('[data-do=choose][data-id=year]')
+      assert.equal(await app.title(), 'متى تبدأ؟')
+      await app.tap('[data-do=begin]')
       assert.equal(await app.title(), 'يوم السفلي')
+      assert.match(await app.text('.when'), /خطة السنة، \u2066?الأسبوع 1\u2069?/)
       await app.ready()
       await app.page.reload()
       assert.equal(await app.title(), 'يوم السفلي')
+      assert.match(await app.text('.when'), /الأسبوع 1\u2069?/)
+      const { plan, starts } = await app.saved()
+      assert.deepEqual([plan, Object.keys(starts), starts.year.day], ['year', ['year'], '2026-12-31'])
+    }),
+
+    t.test('a plan can begin on the date it was written with, on another day, or later', async (t) => {
+      const app = await open(t)
+      await app.tap('[data-do=choose][data-id=year]')
+      assert.match(await app.text('.plans button:nth-child(2)'), /من 5 سبتمبر 2026[^]*اليوم بالأسبوع 17 من 52/)
+      await app.tap('.plans button:nth-child(2)')
+      assert.match(await app.text('.when'), /الأسبوع 17/)
+      assert.deepEqual((await app.saved()).starts, {})
+
+      const later = await open(t)
+      await later.tap('[data-do=choose][data-id=front-back]')
+      await later.page.fill('#begin-day', '2026-12-05')
+      assert.equal(await later.text('#begin-note'), 'اليوم بالأسبوع 4 من 6.')
+      await later.page.fill('#begin-day', '2027-01-02')
+      assert.equal(await later.text('#begin-note'), 'يبدأ السبت 2 يناير.')
+      await later.tap('[data-do=unchoose]')
+      assert.equal(await later.title(), 'أي برنامج ماشي عليه الحين؟')
+      await later.tap('[data-do=choose][data-id=front-back]')
+      await later.page.fill('#begin-day', '2027-01-02')
+      await later.tap('[data-do=begin-other]')
+      assert.equal(await later.title(), 'يبدأ السبت')
+      assert.match(await later.text('.band'), /أول تمرين: يوم الأمامي، السبت 2 يناير/)
     }),
 
     t.test('a logged set stays after the app is closed, with the rest that is running', async (t) => {
@@ -229,6 +258,7 @@ test('today', parallel, async (t) => {
         before: (page) => page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('SecurityError') } })),
       })
       await app.tap('[data-do=choose][data-id=year]')
+      await app.tap('[data-do=begin]')
       assert.match(await app.text('.band'), /ما ينحفظ/)
       await app.type('weight', '80')
       await app.tap('#save')

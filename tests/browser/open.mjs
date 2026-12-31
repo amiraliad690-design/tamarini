@@ -66,10 +66,36 @@ export async function open(t, { width = 390, height = 760, day = '2026-12-31T18:
     saved: () => page.evaluate(() => JSON.parse(localStorage.getItem('tamarini'))),
     ready: () => page.waitForSelector('#stage[data-state=ready]'),
     wide: () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    /** Nothing is wider than the screen, everything is big enough to tap, and no word is broken into two lines. */
+    fits: async (name) => assert.deepEqual(await page.evaluate(misfits), [], `${name} at ${width}`),
     type: async (id, value) => {
       await page.locator(`#${id}`).fill(String(value))
     },
   }
+}
+
+/** Runs in the page. What is wrong with the screen that is open. */
+function misfits() {
+  const wrong = []
+  const wide = document.documentElement.scrollWidth - innerWidth
+  if (wide > 0) wrong.push(`${wide} px too wide`)
+  for (const e of document.querySelectorAll('button, summary, label.button, label.check, a, input:not([type=checkbox], [type=file])')) {
+    const { width, height } = e.getBoundingClientRect()
+    if (e.checkVisibility() && !e.closest('.field') && (width < 43.5 || height < 43.5)) wrong.push(`${width} × ${height}: ${e.outerHTML.slice(0, 80)}`)
+  }
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let node; (node = texts.nextNode()); ) {
+    if (!node.parentElement.checkVisibility()) continue
+    for (const { index, 0: word } of node.data.matchAll(/[^\s–-]+/g)) {
+      const range = document.createRange()
+      range.setStart(node, index)
+      range.setEnd(node, index + word.length)
+      const lines = [...range.getClientRects()]
+      // Nobody writes words of more than thirty letters, and those have to break.
+      if (word.length <= 30 && lines.some((line) => line.top >= lines[0].bottom - 2)) wrong.push(`"${word}" is broken`)
+    }
+  }
+  return wrong
 }
 
 export { assert }

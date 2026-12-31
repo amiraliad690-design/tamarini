@@ -44,6 +44,40 @@ test('other screens', { concurrency: 4 }, async (t) => {
       assert.deepEqual(((s) => [s.plan, s.since])(await app.saved()), ['front-back', '2026-12-31'])
     }),
 
+    t.test('the first day of a plan can be changed, and taken back', async (t) => {
+      const app = await open(t, { data: state('year') })
+      const week = async () => (await app.text('.weeks h2')).trim()
+      await app.tap('#tabs [data-tab=week]')
+      assert.match(await app.text('.begin'), /البداية: السبت 5 سبتمبر 2026/)
+      assert.match(await week(), /الأسبوع 17/)
+      await app.tap('[data-do=starting]')
+      await app.page.fill('#start-day', '2026-12-19')
+      assert.equal(await app.text('#start-note'), 'اليوم بالأسبوع 2 من 52.')
+      await app.tap('[data-do=save-start]')
+      assert.match(await app.text('.begin'), /السبت 19 ديسمبر 2026/)
+      assert.match(await week(), /الأسبوع 2/)
+      await app.tap('#toast button')
+      assert.match(await week(), /الأسبوع 17/)
+      assert.deepEqual((await app.saved()).starts, {})
+      // A plan that goes by the log has no first day until one is set.
+      await app.tap('[data-do=look][data-id=front-back]')
+      assert.match(await app.text('.begin'), /من أول تمرين تسجّله/)
+    }),
+
+    t.test('whoever never followed the plan of the year is asked when to begin', async (t) => {
+      const app = await open(t, { data: state('front-back') })
+      await app.tap('#tabs [data-tab=week]')
+      await app.tap('[data-do=look][data-id=year]')
+      await app.tap('[data-do=follow]')
+      assert.equal(await app.title(), 'متى تبدأ؟')
+      await app.tap('[data-do=unchoose]')
+      assert.equal((await app.saved()).plan, 'front-back')
+      await app.tap('[data-do=look][data-id=year]')
+      await app.tap('[data-do=follow]')
+      await app.tap('[data-do=begin]')
+      assert.match(await app.text('.when'), /خطة السنة، \u2066?الأسبوع 1\u2069?/)
+    }),
+
     t.test('the log: summary, date, delete and undo', async (t) => {
       const app = await open(t, { data: state('year', sessions) })
       await app.tap('#tabs [data-tab=log]')
@@ -91,6 +125,9 @@ test('other screens', { concurrency: 4 }, async (t) => {
         await app.tap('#tabs [data-tab=log]')
         await app.tap('[data-id=settings]')
         assert.equal(await hint.count(), standalone ? 0 : 1)
+        await app.tap('#tabs [data-tab=week]')
+        await app.tap('.new')
+        assert.equal(await hint.count(), standalone ? 0 : 1)
       }
     }),
 
@@ -134,13 +171,7 @@ test('other screens', { concurrency: 4 }, async (t) => {
           weights: ['[data-id=weights]', '.weights summary'], settings: ['[data-id=settings]'],
         })) {
           for (const step of steps) await app.tap(step)
-          assert.ok((await app.wide()) <= 0, `${name} is too wide at ${width}`)
-          const small = await app.page.evaluate(() =>
-            [...document.querySelectorAll('button, summary, label.button, a')].filter((e) => e.checkVisibility()).filter((e) => {
-              const { width, height } = e.getBoundingClientRect()
-              return width < 43.5 || height < 43.5
-            }).map((e) => e.outerHTML.slice(0, 80)))
-          assert.deepEqual(small, [], `${name} at ${width}`)
+          await app.fits(name)
         }
       }
     }),

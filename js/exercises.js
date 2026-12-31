@@ -1,13 +1,17 @@
 // Every exercise named in the three plans, and the 3D motion that shows it.
+// catalog.js has the other ones, which people can pick for a schedule of their own.
 //
 // ar    the Arabic name shown in the app
 // clip  the motion in motion/clips (missing: the library has no motion for it)
 // diff  how the motion differs from the exercise in the plan, when it is only the nearest one
 // db    weights are dumbbells            leg   a leg exercise (bigger weight jumps in two of the plans)
 // body  body weight, added weight optional   help  the weight is help from the machine
-// unit  's' seconds instead of repetitions
+// kb    weights are kettlebells          bare  no weight to log
+// unit  's' seconds, 'm' metres or 'min' minutes instead of repetitions
 
-export const EXERCISES = {
+import { ENGLISH, GROUPS, MORE } from './catalog.js'
+
+const PLANNED = {
   // Chest
   'machine-chest-press': { ar: 'ضغط صدر بالجهاز', clip: 'machine-chest-press' },
   'neutral-db-bench': { ar: 'ضغط صدر بالدمبل والكفوف متقابلة', clip: 'neutral-grip-dumbbell-bench-press', db: 1 },
@@ -115,6 +119,27 @@ export const EXERCISES = {
   'hanging-knee': { ar: 'رفع الركب وأنت متعلّق', clip: 'hanging-knee-raises', body: 1 },
   'hanging-leg': { ar: 'رفع الأرجل وأنت متعلّق', clip: 'hanging-leg-raise', body: 1 },
   plank: { ar: 'بلانك', clip: 'front-plank-on-elbows', body: 1 },
+}
+
+/**
+ * All exercises by their ids. Besides the marks above, those that can be picked have
+ * en     the English name
+ * group  the first group they are in
+ */
+export const EXERCISES = { ...PLANNED, ...MORE }
+for (const { name, ids } of GROUPS) {
+  for (const id of ids) {
+    EXERCISES[id].group ??= name
+    EXERCISES[id].en ??= ENGLISH[id]
+  }
+}
+
+/** The motions of the three plans. Their pictures are in one sheet. */
+export const PLANNED_CLIPS = [...new Set(Object.values(PLANNED).flatMap((e) => e.clip ?? []))]
+
+/** Takes in the exercises people named themselves. There is no motion for them. */
+export function useExercises(own) {
+  for (const [id, { ar }] of Object.entries(own)) EXERCISES[id] = { ar, own: 1 }
 }
 
 // The English names in the plan files, without what stands in brackets at the end.
