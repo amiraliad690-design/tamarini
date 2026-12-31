@@ -1,0 +1,12 @@
+{
+  "name": "tamarini",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/*.mjs",
+    "test:browser": "node --test tests/browser/today.mjs tests/browser/other.mjs tests/browser/offline.mjs",
+    "test:sessions": "node --test tests/browser/sessions.mjs",
+    "release": "node tools/release.mjs"
+  }
+}

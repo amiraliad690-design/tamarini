@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تماريني</title>
+<meta name="description" content="جدول التمارين مع الحركة ثلاثية الأبعاد، وتسجيل الأوزان والتكرارات">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b4aa3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#143a85" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="تماريني">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/Lalezar-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/controls/OrbitControls.js": "./vendor/three/OrbitControls.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="strip"></div>
+
+<main id="today">
+  <header id="head"></header>
+  <section id="stage" data-state="loading" aria-label="حركة التمرين">
+    <svg id="ring" viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="100" cy="100" r="96"/>
+      <circle cx="100" cy="100" r="96" id="ring-done"/>
+      <circle cx="100" cy="100" r="62"/>
+    </svg>
+    <canvas id="canvas" role="img"></canvas>
+    <p id="stage-name"><b></b><span></span></p>
+    <div id="stage-note"><p></p><button type="button" id="retry" hidden>جرّب مرة ثانية</button></div>
+    <div id="controls">
+      <button type="button" id="play"></button>
+      <button type="button" id="slow">بطيء</button>
+      <div id="form" role="group" aria-label="قارن الأداء" hidden></div>
+    </div>
+  </section>
+  <div id="list"></div>
+</main>
+<main id="week" hidden></main>
+<main id="log" hidden></main>
+
+<div id="toast" role="status" hidden></div>
+<section id="rest" aria-label="الراحة" hidden>
+  <output id="rest-time" role="timer"></output>
+  <p id="rest-text"></p>
+  <button type="button" id="rest-more"><span dir="ltr">+15</span> ث</button>
+  <button type="button" id="rest-skip">تخطّي</button>
+</section>
+<nav id="tabs" aria-label="الشاشات"></nav>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
